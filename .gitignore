@@ -1,0 +1,14 @@
+# Rust
+core/target/
+
+# Node / extension build
+extension/node_modules/
+extension/out/
+extension/*.vsix
+
+# Bundled binaries (built from core/, copied by CI or dev script)
+extension/bin/
+
+# Editor / OS
+.vscode/
+.DS_Store

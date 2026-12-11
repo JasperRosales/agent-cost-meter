@@ -1,0 +1,7 @@
+.vscode/**
+src/**
+node_modules/**
+out/**/*.map
+esbuild.js
+**/*.ts
+!node_modules/**/*.d.ts

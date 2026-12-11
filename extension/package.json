@@ -1,0 +1,123 @@
+{
+  "name": "agent-cost-meter",
+  "displayName": "Agent Cost Meter",
+  "description": "Local-first AI agent token/cost meter. Tracks Claude Code, OpenCode, and other agent usage in your VS Code status bar and dashboard.",
+  "version": "0.1.0",
+  "publisher": "jasperrosales",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JasperRosales/agent-cost-meter"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "ai",
+    "cost",
+    "tokens",
+    "claude-code",
+    "opencode",
+    "llm",
+    "usage",
+    "meter"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Agent Cost Meter",
+      "properties": {
+        "agentCostMeter.binaryPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the agent-cost-meter binary. Leave empty to use the bundled one."
+        },
+        "agentCostMeter.claudeCodePath": {
+          "type": "string",
+          "default": "~/.claude/projects",
+          "description": "Path to Claude Code projects directory."
+        },
+        "agentCostMeter.opencodePath": {
+          "type": "string",
+          "default": "~/.local/share/opencode/project",
+          "description": "Path to OpenCode project storage directory."
+        },
+        "agentCostMeter.budgetUsdPerDay": {
+          "type": "number",
+          "default": 50,
+          "description": "Daily budget in USD. Status bar changes color when exceeded."
+        },
+        "agentCostMeter.refreshIntervalMinutes": {
+          "type": "number",
+          "default": 5,
+          "description": "How often to re-scan logs."
+        },
+        "agentCostMeter.customPricing": {
+          "type": "object",
+          "default": {},
+          "description": "Override model pricing: { \"model-name\": { \"input\": 1.0, \"output\": 5.0, \"cacheRead\": 0.1, \"cacheWrite\": 1.0 } }"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "agentCostMeter.openDashboard",
+        "title": "Agent Cost Meter: Open Dashboard",
+        "category": "Agent Cost Meter"
+      },
+      {
+        "command": "agentCostMeter.refresh",
+        "title": "Agent Cost Meter: Refresh Now",
+        "category": "Agent Cost Meter"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "agentCostMeter.openDashboard",
+          "when": "view == agentCostMeter.dashboard",
+          "group": "navigation"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "agent-cost-meter",
+          "title": "Agent Cost Meter",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "agent-cost-meter": [
+        {
+          "id": "agentCostMeter.dashboard",
+          "name": "Dashboard"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -w -p ./",
+    "lint": "eslint src --ext ts",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.3.0",
+    "eslint": "^8.55.0",
+    "@typescript-eslint/eslint-plugin": "^6.13.0",
+    "@typescript-eslint/parser": "^6.13.0"
+  }
+}
