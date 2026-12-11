@@ -23,11 +23,88 @@ Agent coding tools burn tokens fast — and cache pricing means your real bill c
 
 ## Getting started
 
-1. Install the extension
-2. Reload VS Code
-3. That's it — the status bar shows today's spend, using logs you already have
+### Install from the Marketplace
 
-Click the status bar item (or run **Agent Cost Meter: Open Dashboard** from the command palette) to see the full breakdown.
+1. Open VS Code
+2. Press `Ctrl+P` / `Cmd+P` and run: `ext install agent-cost-meter`
+   - Or search "Agent Cost Meter" in the Extensions view (`Ctrl+Shift+X`)
+3. Reload VS Code when prompted
+
+### What you'll see
+
+| Element | Location | What it shows |
+|---|---|---|
+| **Status bar meter** | Bottom-right corner | Today's spend vs. daily budget (e.g. `$4.12 / $50.00 today`) |
+| **Dashboard** | Activity bar (⚡ icon) | Full breakdown by day, project, and model |
+
+The status bar updates automatically every 5 minutes (configurable). Colors indicate budget health:
+- **Green** — under 80% of daily budget
+- **Amber** — 80–100% of budget
+- **Red** — over budget
+
+### Opening the dashboard
+
+- **Click the status bar item** — opens the Agent Cost Meter panel in the sidebar
+- **Command Palette** (`Ctrl+Shift+P`) → `Agent Cost Meter: Open Dashboard`
+- **Command Palette** → `Agent Cost Meter: Refresh Now` — forces an immediate re-scan
+
+### First-run verification
+
+After reload, the status bar should show `$0.00 / $50.00 today` (or whatever your logs contain). If it shows `—`:
+1. Run `Agent Cost Meter: Refresh Now` from the Command Palette
+2. Check the dashboard's **Unpriced Models** panel — unknown models cost $0 but are listed there
+3. Verify your log paths in Settings (`agentCostMeter.claudeCodePath`, `agentCostMeter.opencodePath`)
+
+### Using custom pricing
+
+If a model you use isn't in the built-in table, it appears under **Unpriced Models** in the dashboard. Add pricing via Settings (`Ctrl+,` → search "Agent Cost Meter" → `Custom Pricing` → `Edit in settings.json`):
+
+```jsonc
+{
+  "agentCostMeter.customPricing": {
+    "my-custom-model": {
+      "input": 1.0,       // $ per 1M input tokens
+      "output": 5.0,      // $ per 1M output tokens
+      "cacheRead": 0.1,   // $ per 1M cache-read tokens
+      "cacheWrite": 1.0   // $ per 1M cache-write tokens
+    }
+  }
+}
+```
+
+Changes apply immediately — no reload needed.
+
+### CLI usage (outside VS Code)
+
+The bundled binary works standalone:
+
+```sh
+# Find the binary (bundled with extension)
+code --list-extensions --show-versions | grep agent-cost-meter
+# ~/.vscode/extensions/jasperrosales.agent-cost-meter-*/bin/agent-cost-meter scan
+
+# Or build from source
+cd core && cargo build --release
+./target/release/agent-cost-meter scan
+```
+
+Output is JSON — pipe it to `jq` for exploration:
+
+```sh
+agent-cost-meter scan | jq '.totals.cost_usd'
+agent-cost-meter scan | jq '.days["2026-12-10"]'
+```
+
+### Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Status bar shows `—` | Run `Agent Cost Meter: Refresh Now`; check log paths in Settings |
+| "Binary not found" error | Set `agentCostMeter.binaryPath` to a custom build, or reinstall extension |
+| Wrong project names | Projects are derived from folder names; see `agentCostMeter.claudeCodePath` |
+| Model shows as unpriced | Add it to `agentCostMeter.customPricing` (see above) |
+| OpenCode not detected | Not yet fully implemented — only SQLite storage is read, and schema may differ by version |
+
 
 ## Settings
 
