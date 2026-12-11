@@ -1,4 +1,4 @@
-use agent_cost_meter::{price, scan, scan_records, Report};
+use agent_cost_meter::{price, scan};
 use std::path::PathBuf;
 
 fn main() {

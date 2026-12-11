@@ -2,7 +2,7 @@
   "name": "agent-cost-meter",
   "displayName": "Agent Cost Meter",
   "description": "Local-first AI agent token/cost meter. Tracks Claude Code, OpenCode, and other agent usage in your VS Code status bar and dashboard.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "jasperrosales",
   "license": "MIT",
   "icon": "icon.png",

@@ -143,6 +143,15 @@ function formatTokens(n: number): string {
   return n.toString();
 }
 
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function updateStatusBar(report: Report | null) {
   if (!report) {
     statusBarItem.text = '$(pulse) Agent Cost: —';
@@ -228,7 +237,7 @@ function getDashboardHtml(report: Report | null): string {
         <thead><tr><th>Date</th><th class="num">Cost</th><th class="num">Requests</th><th class="num">In</th><th class="num">Out</th><th class="num">Cache R</th><th class="num">Cache W</th></tr></thead>
         <tbody>
           ${days.slice(0, 14).map(([d, b]) => `
-            <tr><td>${d}</td><td class="num">${formatMoney(b.cost_usd)}</td><td class="num">${b.requests}</td><td class="num">${formatTokens(b.input_tokens)}</td><td class="num">${formatTokens(b.output_tokens)}</td><td class="num">${formatTokens(b.cache_read_tokens)}</td><td class="num">${formatTokens(b.cache_write_tokens)}</td></tr>
+            <tr><td>${escapeHtml(d)}</td><td class="num">${formatMoney(b.cost_usd)}</td><td class="num">${b.requests}</td><td class="num">${formatTokens(b.input_tokens)}</td><td class="num">${formatTokens(b.output_tokens)}</td><td class="num">${formatTokens(b.cache_read_tokens)}</td><td class="num">${formatTokens(b.cache_write_tokens)}</td></tr>
           `).join('')}
         </tbody>
       </table>
@@ -240,7 +249,7 @@ function getDashboardHtml(report: Report | null): string {
         <thead><tr><th>Project</th><th class="num">Cost</th><th class="num">Requests</th></tr></thead>
         <tbody>
           ${projects.slice(0, 20).map(([p, b]) => `
-            <tr><td>${p || '(unknown)'}</td><td class="num">${formatMoney(b.cost_usd)}</td><td class="num">${b.requests}</td></tr>
+            <tr><td>${escapeHtml(p || '(unknown)')}</td><td class="num">${formatMoney(b.cost_usd)}</td><td class="num">${b.requests}</td></tr>
           `).join('')}
         </tbody>
       </table>
@@ -252,7 +261,7 @@ function getDashboardHtml(report: Report | null): string {
         <thead><tr><th>Model</th><th class="num">Cost</th><th class="num">Requests</th></tr></thead>
         <tbody>
           ${models.slice(0, 20).map(([m, b]) => `
-            <tr><td>${m}</td><td class="num">${formatMoney(b.cost_usd)}</td><td class="num">${b.requests}</td></tr>
+            <tr><td>${escapeHtml(m)}</td><td class="num">${formatMoney(b.cost_usd)}</td><td class="num">${b.requests}</td></tr>
           `).join('')}
         </tbody>
       </table>
@@ -262,13 +271,17 @@ function getDashboardHtml(report: Report | null): string {
   ${report?.unpriced_models.length ? `
   <div class="card" style="margin-top: 16px; border-color: var(--charts-yellow);">
     <h2>⚠ Unpriced Models</h2>
-    <p class="muted">No pricing data for: ${report.unpriced_models.join(', ')}. Add custom pricing in settings.</p>
+    <p class="muted">No pricing data for: ${report.unpriced_models.map(escapeHtml).join(', ')}. Add custom pricing in settings.</p>
   </div>
   ` : ''}
 
-  <button class="refresh-btn" onclick="location.reload()">Refresh Now</button>
+  <button class="refresh-btn" id="refresh-btn">Refresh Now</button>
   <script>
-    // Auto-refresh when the extension sends a message
+    const vscode = acquireVsCodeApi();
+    document.getElementById('refresh-btn').addEventListener('click', () => {
+      vscode.postMessage('refresh');
+    });
+    // Fallback: reload when the extension signals new data
     window.addEventListener('message', e => { if (e.data === 'refresh') location.reload(); });
   </script>
 </body>
@@ -276,6 +289,7 @@ function getDashboardHtml(report: Report | null): string {
 }
 
 export async function activate(context: vscode.ExtensionContext) {
+  console.log('[Agent Cost Meter] Activating...');
   binaryPath = findBinary();
   console.log('[Agent Cost Meter] Using binary:', binaryPath);
 
@@ -285,9 +299,10 @@ export async function activate(context: vscode.ExtensionContext) {
   statusBarItem.show();
   context.subscriptions.push(statusBarItem);
 
-  // Webview provider
+  // Webview provider - register IMMEDIATELY before any async work
   const provider = {
     resolveWebviewView: (webviewView: vscode.WebviewView) => {
+      console.log('[Agent Cost Meter] resolveWebviewView called');
       webviewView.webview.options = { enableScripts: true };
       webview = webviewView.webview;
       if (currentReport) {
@@ -298,12 +313,16 @@ export async function activate(context: vscode.ExtensionContext) {
       });
     },
   };
-  context.subscriptions.push(vscode.window.registerWebviewViewProvider('agentCostMeter.dashboard', provider));
+  context.subscriptions.push(
+    vscode.window.registerWebviewViewProvider('agentCostMeter.dashboard', provider)
+  );
+  console.log('[Agent Cost Meter] WebviewViewProvider registered');
 
   // Commands
   context.subscriptions.push(
-    vscode.commands.registerCommand('agentCostMeter.openDashboard', () => {
-      vscode.commands.executeCommand('workbench.view.extension.agent-cost-meter');
+    vscode.commands.registerCommand('agentCostMeter.openDashboard', async () => {
+      console.log('[Agent Cost Meter] openDashboard command');
+      await vscode.commands.executeCommand('workbench.view.extension.agent-cost-meter');
       if (webview && currentReport) {
         webview.html = getDashboardHtml(currentReport);
       }
@@ -312,7 +331,11 @@ export async function activate(context: vscode.ExtensionContext) {
   );
 
   // Initial scan + timer
-  await refresh();
+  try {
+    await refresh();
+  } catch (e) {
+    console.error('[Agent Cost Meter] Initial refresh failed:', e);
+  }
   startTimer();
 
   // React to config changes
@@ -323,6 +346,7 @@ export async function activate(context: vscode.ExtensionContext) {
       refresh();
     }
   }));
+  console.log('[Agent Cost Meter] Activation complete');
 }
 
 async function refresh() {
